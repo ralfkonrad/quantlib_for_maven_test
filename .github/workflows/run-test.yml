@@ -1,11 +1,19 @@
 name: Test maven download
 
 on:
-  push: {}
+  # Other branches are tested through their pull request.
+  push:
+    branches:
+      - master
   pull_request: {}
   workflow_dispatch: {}
   schedule:
     - cron: "37 4 * * *"
+
+# Cancel superseded runs, but never on master.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   test-build:
