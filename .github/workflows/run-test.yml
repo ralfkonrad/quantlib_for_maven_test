@@ -49,3 +49,20 @@ jobs:
           ./mvnw --batch-mode --version
           ./mvnw --batch-mode                    versions:set-property -Dproperty=quantlib.version -DnewVersion=${{ matrix.quantlib-version }}
           ./mvnw --batch-mode --update-snapshots clean test
+
+  # The one context branch protection requires for this workflow, so that every matrix leg is
+  # required without naming it there. 'if: always()' keeps it from being skipped when a leg
+  # fails, as a skipped required check counts as passing.
+  test-build-gate:
+    needs: [test-build]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check every leg succeeded
+        env:
+          RESULT: ${{ needs.test-build.result }}
+        run: |
+          echo "test-build: ${RESULT}"
+          [ "${RESULT}" = "success" ] || exit 1
