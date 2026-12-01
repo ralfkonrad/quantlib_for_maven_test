@@ -62,7 +62,20 @@ jobs:
         run: |
           ./mvnw --batch-mode --version
           ./mvnw --batch-mode                    versions:set-property -Dproperty=quantlib.version -DnewVersion=${{ matrix.quantlib-version }}
-          ./mvnw --batch-mode --update-snapshots clean test
+
+          # Downloads from central.sonatype.com break off now and then. Retry those, and only
+          # those: any other failure, a failing test above all, fails the leg at once.
+          log="$(mktemp)"
+          for attempt in 1 2 3; do
+            if ./mvnw --batch-mode --update-snapshots clean test 2>&1 | tee "${log}"; then
+              break
+            fi
+            if [ "${attempt}" = 3 ] || ! grep -q 'Could not transfer artifact' "${log}"; then
+              exit 1
+            fi
+            echo "::warning::Attempt ${attempt} could not download a dependency; retrying."
+            sleep 15
+          done
 
   # The one context branch protection requires for this workflow, so that every matrix leg is
   # required without naming it there. 'if: always()' keeps it from being skipped when a leg
